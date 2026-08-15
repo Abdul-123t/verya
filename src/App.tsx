@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider, useAuth } from './lib/AuthContext.js';
 import { Navbar } from './components/Navbar.js';
 import { Footer } from './components/Footer.js';
@@ -258,6 +259,7 @@ export default function App() {
   return (
     <AuthProvider>
       <MainAppContent />
+      <Analytics />
     </AuthProvider>
   );
 }
