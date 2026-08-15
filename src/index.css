@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@layer utilities {
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pulseSlow {
+    0%, 100% {
+      opacity: 0.35;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.6;
+      transform: scale(1.05);
+    }
+  }
+
+  @keyframes floatSlow {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .delay-75 {
+    animation-delay: 75ms;
+  }
+
+  .delay-150 {
+    animation-delay: 150ms;
+  }
+
+  .delay-200 {
+    animation-delay: 200ms;
+  }
+
+  .delay-300 {
+    animation-delay: 300ms;
+  }
+
+  .animate-pulse-slow {
+    animation: pulseSlow 8s ease-in-out infinite;
+  }
+
+  .animate-float-slow {
+    animation: floatSlow 10s ease-in-out infinite;
+  }
+
+  /* Fine technical grid background */
+  .bg-grid-pattern {
+    background-size: 28px 28px;
+    background-image: 
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  }
+
+  .bg-grid-mask {
+    mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 25%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 25%, transparent 100%);
+  }
+
+  /* Soft, extremely premium studio-lit atmospheric glow for hero */
+  .bg-radial-hero {
+    background: 
+      /* Focal subtle center white light */
+      radial-gradient(ellipse 60% 45% at 50% 30%, rgba(255, 255, 255, 0.08) 0%, rgba(240, 240, 245, 0.02) 45%, transparent 80%),
+      /* Soft wide background cool grey ambient fill */
+      radial-gradient(ellipse 80% 60% at 50% 25%, rgba(160, 165, 180, 0.03) 0%, rgba(100, 105, 115, 0.005) 50%, transparent 100%);
+  }
+
+  /* Faint, ultra-wide secondary ambient light to create visual depth in lower sections */
+  .bg-radial-mid {
+    background: radial-gradient(ellipse 80% 50% at 50% 50%, rgba(200, 205, 220, 0.02) 0%, rgba(100, 105, 115, 0.002) 60%, transparent 100%);
+  }
+
+  /* Soft, broad premium lower-ambient glow */
+  .bg-radial-cta {
+    background: 
+      radial-gradient(ellipse 70% 60% at 50% 50%, rgba(255, 255, 255, 0.03) 0%, rgba(140, 145, 160, 0.008) 50%, transparent 80%);
+  }
+
+  @media (max-width: 768px) {
+    .bg-radial-hero {
+      background: radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255, 255, 255, 0.035) 0%, rgba(240, 240, 245, 0.01) 40%, transparent 75%);
+    }
+    .bg-radial-mid {
+      background: none;
+    }
+    .bg-radial-cta {
+      background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(255, 255, 255, 0.015) 0%, transparent 75%);
+    }
+  }
+
+  /* Imperceptible SVG noise texture overlay */
+  .bg-noise {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.02'/%3E%3C/svg%3E");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-pulse-slow,
+  .animate-float-slow {
+    animation: none !important;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #030304;
+  color: #fff;
+}
+
+
