@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+coverage/
+data/
+*.db
+*.sqlite
+*.sqlite3
+logs/
+*.log
+.DS_Store
+.env*
+!.env.example
+
+
+# Antigravity workspace metadata
+.antigravity/
