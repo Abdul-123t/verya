@@ -132,7 +132,7 @@ export async function getDatabase(): Promise<VeyraDatabase> {
   if (!unifiedDbInstance) {
     if (process.env.NODE_ENV === 'production' && !dbUrl) {
       console.error('[FATAL CONFIGURATION ERROR] DATABASE_URL is required in production.');
-      process.exit(1);
+      throw new Error('[FATAL CONFIGURATION ERROR] DATABASE_URL is required in production.');
     }
     
     console.log('Initializing local SQLite database...');
