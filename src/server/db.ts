@@ -41,6 +41,7 @@ export interface VeyraDatabase {
 }
 
 class SQLiteDatabaseWrapper implements VeyraDatabase {
+  isPostgres = false;
   private db: any;
   constructor(db: any) {
     this.db = db;
@@ -54,6 +55,7 @@ class SQLiteDatabaseWrapper implements VeyraDatabase {
 }
 
 class PostgresDatabaseWrapper implements VeyraDatabase {
+  isPostgres = true;
   private pool: pg.Pool;
   constructor(pool: pg.Pool) {
     this.pool = pool;
@@ -179,6 +181,10 @@ async function initSchema(db: VeyraDatabase) {
       updated_at TEXT NOT NULL
     );
   `);
+
+  // Create lowercase unique indexes for case-insensitive uniqueness
+  await db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email));`);
+  await db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower ON users(LOWER(username));`);
 
   // Migration for users table
   const userColumnsToMigrate = [
@@ -448,5 +454,21 @@ async function initSchema(db: VeyraDatabase) {
         [generateUUID(), sk.name, sk.category, now]
       );
     }
+  }
+
+  // Ensure Row Level Security (RLS) is enabled for all tables in PostgreSQL
+  // This explicitly blocks the Supabase PostgREST Data API (anon/authenticated roles)
+  // from accessing the tables directly from the frontend, ensuring all access 
+  // must go through the Veyra Express backend API.
+  if ((db as any).isPostgres) {
+    const tables = [
+      'users', 'profiles', 'user_identities', 'skills', 'user_skills', 'user_interests', 
+      'projects', 'project_skills', 'project_applications', 'project_members', 
+      'notifications', 'project_tasks', 'project_updates'
+    ];
+    for (const table of tables) {
+      await db.run(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`);
+    }
+    console.log('[Veyra Security] Enabled Row Level Security on all public tables to prevent unauthorized Supabase Data API access.');
   }
 }

@@ -233,7 +233,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...state,
         login,
         signup,
-        loginWithGoogle,
         logout,
         refreshUser,
         updateProfileState

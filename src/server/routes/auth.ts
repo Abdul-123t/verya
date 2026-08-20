@@ -50,17 +50,29 @@ router.get('/check-username', async (req, res: Response) => {
     const result = await db.exec(`SELECT id FROM users WHERE LOWER(username) = ?`, [rawUsername]);
 
     if (result.length > 0 && result[0].values.length > 0) {
-      // Username taken, generate 3 smart suggestions
-      const suggestions = [
+      // Username taken, generate and verify smart suggestions
+      const potentialSuggestions = [
         `${rawUsername}01`,
         `${rawUsername}_dev`,
-        `${rawUsername}builds`
+        `${rawUsername}hq`,
+        `${rawUsername}builds`,
+        `${rawUsername}_pro`,
+        `${rawUsername}${Math.floor(Math.random() * 99)}`
       ];
+
+      const validSuggestions: string[] = [];
+      for (const suggestion of potentialSuggestions) {
+        if (validSuggestions.length >= 3) break;
+        const check = await db.exec(`SELECT id FROM users WHERE LOWER(username) = ?`, [suggestion.toLowerCase()]);
+        if (check.length === 0 || check[0].values.length === 0) {
+          validSuggestions.push(suggestion);
+        }
+      }
 
       res.json({
         available: false,
         message: 'That username is already taken.',
-        suggestions
+        suggestions: validSuggestions
       });
       return;
     }
@@ -135,20 +147,42 @@ router.post('/signup', async (req, res: Response) => {
     const verificationTokenHash = hashToken(rawVerificationToken);
     const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
 
-    await db.run(
-      `INSERT INTO users (
-        id, email, password_hash, full_name, username, is_admin,
-        email_verified, phone_number, phone_verified,
-        verification_token_hash, verification_token_expires_at,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        userId, trimmedEmail, passwordHash, fullName.trim(), trimmedUsername, isAdmin,
-        emailVerifiedVal, trimmedPhone, 0,
-        verificationTokenHash, expiresAt,
-        nowIso, nowIso
-      ]
-    );
+    try {
+      await db.run(
+        `INSERT INTO users (
+          id, email, password_hash, full_name, username, is_admin,
+          email_verified, phone_number, phone_verified,
+          verification_token_hash, verification_token_expires_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          userId, trimmedEmail, passwordHash, fullName.trim(), trimmedUsername, isAdmin,
+          emailVerifiedVal, trimmedPhone, 0,
+          verificationTokenHash, expiresAt,
+          nowIso, nowIso
+        ]
+      );
+    } catch (insertErr: any) {
+      const isUniqueConstraint = insertErr.code === '23505' || insertErr.code === 'SQLITE_CONSTRAINT' || (insertErr.message && insertErr.message.toLowerCase().includes('unique'));
+      if (isUniqueConstraint) {
+        const retryExisting = await db.exec(
+          `SELECT email, username FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?`,
+          [trimmedEmail, trimmedUsername]
+        );
+        if (retryExisting.length > 0 && retryExisting[0].values.length > 0) {
+          const match = retryExisting[0].values[0];
+          if ((match[0] as string).toLowerCase() === trimmedEmail) {
+            res.status(400).json({ error: 'An account with this email already exists' });
+            return;
+          }
+          if ((match[1] as string).toLowerCase() === trimmedUsername) {
+            res.status(400).json({ error: 'That username is already taken.' });
+            return;
+          }
+        }
+      }
+      throw insertErr;
+    }
 
     // Create profile
     await db.run(
@@ -830,7 +864,7 @@ router.post('/google-sync', async (req: any, res: Response) => {
       } else {
         // 3. Create new account & profile
         targetUserId = generateUUID();
-        const uniqueUsername = await generateUniqueUsername(trimmedEmail, fullName || 'Google User', db);
+        let uniqueUsername = '';
         const randomPassword = generateSecureToken(32);
         const passwordHash = await bcrypt.hash(randomPassword, 10);
 
@@ -839,22 +873,40 @@ router.post('/google-sync', async (req: any, res: Response) => {
         const totalUsers = (totalUsersRes[0]?.values[0][0] as number) || 0;
         const isAdmin = (adminEmail && trimmedEmail === adminEmail) || totalUsers === 0 ? 1 : 0;
 
-        try {
-          await db.run(
-            `INSERT INTO users (
-              id, email, password_hash, full_name, username, is_admin,
-              email_verified, phone_number, phone_verified, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 1, NULL, 0, ?, ?)`,
-            [targetUserId, trimmedEmail, passwordHash, fullName || 'Google User', uniqueUsername, isAdmin, nowIso, nowIso]
-          );
-        } catch (insertErr: any) {
-          // If user was created concurrently with same email, fetch existing user ID
-          const retryUserCheck = await db.exec(`SELECT id FROM users WHERE LOWER(email) = ?`, [trimmedEmail]);
-          if (retryUserCheck.length > 0 && retryUserCheck[0].values.length > 0) {
-            targetUserId = retryUserCheck[0].values[0][0] as string;
-          } else {
-            throw insertErr;
+        let inserted = false;
+        let attempts = 0;
+        while (!inserted && attempts < 3) {
+          attempts++;
+          uniqueUsername = await generateUniqueUsername(trimmedEmail, fullName || 'Google User', db);
+          try {
+            await db.run(
+              `INSERT INTO users (
+                id, email, password_hash, full_name, username, is_admin,
+                email_verified, phone_number, phone_verified, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 1, NULL, 0, ?, ?)`,
+              [targetUserId, trimmedEmail, passwordHash, fullName || 'Google User', uniqueUsername, isAdmin, nowIso, nowIso]
+            );
+            inserted = true;
+          } catch (insertErr: any) {
+            const isUniqueConstraint = insertErr.code === '23505' || insertErr.code === 'SQLITE_CONSTRAINT' || (insertErr.message && insertErr.message.toLowerCase().includes('unique'));
+            if (isUniqueConstraint) {
+              const retryUserCheck = await db.exec(`SELECT id FROM users WHERE LOWER(email) = ?`, [trimmedEmail]);
+              if (retryUserCheck.length > 0 && retryUserCheck[0].values.length > 0) {
+                targetUserId = retryUserCheck[0].values[0][0] as string;
+                inserted = true;
+                break; // Email already existed, skip profile creation since user exists?
+                // Wait! If we break here, targetUserId is updated, but profile might or might not exist.
+                // The code below handles checking if profile exists.
+              }
+              // If email didn't exist, it was a username conflict. The loop will retry and generate a new username.
+            } else {
+              throw insertErr;
+            }
           }
+        }
+        
+        if (!inserted) {
+          throw new Error('Failed to create user account due to unique constraints after retries');
         }
 
         // Check if profile exists

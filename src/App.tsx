@@ -53,6 +53,13 @@ const MainAppContent: React.FC = () => {
     }
   }, []);
 
+  // Automatically transition to dashboard when authenticated on landing page (e.g. after Google OAuth return)
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'landing') {
+      setActiveTab('dashboard');
+    }
+  }, [isAuthenticated, activeTab]);
+
   const handleOpenWorkspace = (projectId: string) => {
     if (!projectId) return;
     if (!isAuthenticated) {

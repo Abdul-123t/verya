@@ -64,8 +64,7 @@ interface UserItem {
   collaborationsCount: number;
 }
 
-interface UserDetail {
-  user: UserItem;
+interface UserDetail extends UserItem {
   profile: {
     avatarUrl?: string;
     bio?: string;
